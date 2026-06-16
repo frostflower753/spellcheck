@@ -455,7 +455,6 @@
         document.getElementById('progress-text').innerText = `${currentIndex + 1} / ${quizQuestions.length}`;
         document.getElementById('question-text').innerText = current.ja;
         
-        // 複数単語かどうかのシンプルな判定
         const cleanedEn = normalizeText(current.en);
         const wordCount = cleanedEn.split(' ').length;
         const hintField = document.getElementById('hint-text');
@@ -489,23 +488,24 @@
 
     function checkAnswer() {
         const userInput = document.getElementById('answer-input').value;
-        const correctAnswer = quizQuestions[currentIndex].en;
+        const originalAnswer = quizQuestions[currentIndex].en; // ~ や ... が入った元のテキスト
 
         const resultText = document.getElementById('result-text');
         const correctAnswerText = document.getElementById('correct-answer-text');
         const inputField = document.getElementById('answer-input');
 
-        if (normalizeText(userInput) === normalizeText(correctAnswer)) {
+        if (normalizeText(userInput) === normalizeText(originalAnswer)) {
             resultText.innerText = '⭕ 正解！';
             resultText.className = 'result-message correct';
             score++;
         } else {
             resultText.innerText = '❌ 不正解...';
             resultText.className = 'result-message incorrect';
-            
-            correctAnswerText.innerText = `正解: ${normalizeText(correctAnswer)}`;
-            correctAnswerText.style.display = 'block';
         }
+
+        // 正解・不正解に関わらず、~ や ... の入った模範解答を常に表示する
+        correctAnswerText.innerText = `模範解答: ${originalAnswer}`;
+        correctAnswerText.style.display = 'block';
 
         inputField.disabled = true;
         isShowingResult = true;
