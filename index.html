@@ -82,10 +82,19 @@
             margin-top: 15px;
             width: 100%;
             max-width: 200px;
+            display: inline-block;
         }
 
         .btn:hover {
             background-color: #357abd;
+        }
+
+        .btn-review {
+            background-color: var(--hint-color);
+        }
+
+        .btn-review:hover {
+            background-color: #d35400;
         }
 
         .quiz-area {
@@ -169,6 +178,13 @@
             font-weight: bold;
             margin: 20px 0;
         }
+
+        .button-group {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
     </style>
 </head>
 <body>
@@ -227,7 +243,10 @@
     <div id="score-screen" class="score-screen">
         <h1>結果発表</h1>
         <div class="score-text" id="final-score-text">0 / 0問正解！</div>
-        <button class="btn" onclick="resetQuiz()">もう一度解く</button>
+        <div class="button-group">
+            <button class="btn btn-review" id="review-btn" onclick="startReviewQuiz()">間違えた問題だけ解く</button>
+            <button class="btn" onclick="resetQuiz()">もう一度最初から</button>
+        </div>
     </div>
 </div>
 
@@ -364,6 +383,7 @@
     };
 
     let quizQuestions = [];
+    let incorrectQuestions = []; // 間違えた問題を保持する配列
     let currentIndex = 0;
     let score = 0;
     let isShowingResult = false;
@@ -431,8 +451,21 @@
             quizQuestions = pool.slice(0, parseInt(selectedCount));
         }
 
+        prepareQuizStart();
+    }
+
+    // 間違えた問題だけでクイズを開始する関数
+    function startReviewQuiz() {
+        quizQuestions = [...incorrectQuestions];
+        shuffleArray(quizQuestions);
+        prepareQuizStart();
+    }
+
+    // クイズ画面への切り替え共通処理
+    function prepareQuizStart() {
         currentIndex = 0;
         score = 0;
+        incorrectQuestions = []; // 間違えた問題リストを初期化
 
         document.getElementById('start-screen').style.display = 'none';
         document.getElementById('score-screen').style.display = 'none';
@@ -488,7 +521,8 @@
 
     function checkAnswer() {
         const userInput = document.getElementById('answer-input').value;
-        const originalAnswer = quizQuestions[currentIndex].en; // ~ や ... が入った元のテキスト
+        const currentQuestion = quizQuestions[currentIndex];
+        const originalAnswer = currentQuestion.en;
 
         const resultText = document.getElementById('result-text');
         const correctAnswerText = document.getElementById('correct-answer-text');
@@ -501,9 +535,9 @@
         } else {
             resultText.innerText = '❌ 不正解...';
             resultText.className = 'result-message incorrect';
+            incorrectQuestions.push(currentQuestion); // 間違えた問題を保存
         }
 
-        // 正解・不正解に関わらず、~ や ... の入った模範解答を常に表示する
         correctAnswerText.innerText = `模範解答: ${originalAnswer}`;
         correctAnswerText.style.display = 'block';
 
@@ -528,6 +562,14 @@
         document.getElementById('quiz-screen').style.display = 'none';
         document.getElementById('score-screen').style.display = 'block';
         document.getElementById('final-score-text').innerText = `${quizQuestions.length}問中 ${score}問 正解！`;
+
+        // 間違えた問題が1問もなければ「間違えた問題だけ解く」ボタンを隠す
+        const reviewBtn = document.getElementById('review-btn');
+        if (incorrectQuestions.length === 0) {
+            reviewBtn.style.display = 'none';
+        } else {
+            reviewBtn.style.display = 'inline-block';
+        }
     }
 
     function resetQuiz() {
