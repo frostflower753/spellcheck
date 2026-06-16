@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英単語スペルチェック</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --success-color: #2ecc71;
+            --error-color: #e74c3c;
+            --bg-color: #f5f7fa;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+            padding: 30px;
+            width: 100%;
+            max-width: 600px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            margin-top: 0;
+            font-size: 24px;
+        }
+
+        .select-area {
+            margin-bottom: 20px;
+        }
+
+        select {
+            padding: 10px 15px;
+            font-size: 16px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            width: 100%;
+            max-width: 300px;
+            cursor: pointer;
+        }
+
+        .btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 10px;
+        }
+
+        .btn:hover {
+            background-color: #357abd;
+        }
+
+        .quiz-area {
+            display: none;
+        }
+
+        .progress {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .japanese-question {
+            font-size: 22px;
+            font-weight: bold;
+            margin: 20px 0;
+            min-height: 33px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            font-size: 18px;
+            border-radius: 6px;
+            border: 2px solid #ccc;
+            outline: none;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+            text-align: center;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--primary-color);
+        }
+
+        .result-message {
+            font-size: 20px;
+            font-weight: bold;
+            margin: 15px 0;
+            min-height: 30px;
+        }
+
+        .result-message.correct {
+            color: var(--success-color);
+        }
+
+        .result-message.incorrect {
+            color: var(--error-color);
+        }
+
+        .correct-answer {
+            font-size: 16px;
+            color: #555;
+            margin-bottom: 15px;
+            display: none;
+        }
+
+        .score-screen {
+            display: none;
+        }
+
+        .score-text {
+            font-size: 24px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- スタート画面 -->
+    <div id="start-screen">
+        <h1>英単語スペルチェック</h1>
+        <p>出題するセクションを選んでください：</p>
+        <div class="select-area">
+            <select id="section-select">
+                <option value="all">すべて出題</option>
+                <option value="L1-S1">Lesson 1 - Section 1</option>
+                <option value="L1-S2">Lesson 1 - Section 2</option>
+                <option value="L1-S3">Lesson 1 - Section 3</option>
+                <option value="L1-S4">Lesson 1 - Section 4</option>
+                <option value="L2-S1">Lesson 2 - Section 1</option>
+                <option value="L2-S2">Lesson 2 - Section 2</option>
+                <option value="L2-S3">Lesson 2 - Section 3</option>
+                <option value="L2-S4">Lesson 2 - Section 4</option>
+            </select>
+        </div>
+        <button class="btn" onclick="startQuiz()">スタート</button>
+    </div>
+
+    <!-- クイズ画面 -->
+    <div id="quiz-screen" class="quiz-area">
+        <div class="progress" id="progress-text">0 / 0</div>
+        <div class="japanese-question" id="question-text">日本語がここに表示されます</div>
+        
+        <input type="text" id="answer-input" autocomplete="off" placeholder="英語を入力してEnter" autofocus>
+        
+        <div class="result-message" id="result-text"></div>
+        <div class="correct-answer" id="correct-answer-text"></div>
+        
+        <button class="btn" id="action-btn" onclick="handleaction()">判定する</button>
+    </div>
+
+    <!-- 結果画面 -->
+    <div id="score-screen" class="score-screen">
+        <h1>結果発表</h1>
+        <div class="score-text" id="final-score-text">0 / 0問正解！</div>
+        <button class="btn" onclick="resetQuiz()">もう一度解く</button>
+    </div>
+</div>
+
+<script>
+    // 単語データの定義
+    const wordData = {
+        "L1-S1": [
+            { en: "translation", ja: "翻訳" },
+            { en: "tempt", ja: "〜を誘惑する、引き付ける" },
+            { en: "be tempted to ~", ja: "〜するように誘惑される、〜したくなる" },
+            { en: "translate ~ into ...", ja: "〜を...に翻訳する" },
+            { en: "professor", ja: "教授" },
+            { en: "warning", ja: "警告" },
+            { en: "~ come into one's mind", ja: "〜が頭に浮かぶ" },
+            { en: "completely", ja: "完全に、すっかり" },
+            { en: "bilingual", ja: "2言語使用の" },
+            { en: "expression", ja: "語句、言い回し" },
+            { en: "every time ~", ja: "〜するたびごとに" },
+            { en: "loss", ja: "喪失、失うこと" },
+            { en: "be at a loss for words", ja: "何と言ってよいかわからない" },
+            { en: "assumption", ja: "仮定、推測" },
+            { en: "corresponding", ja: "対応する、一致する" },
+            { en: "be true for ~", ja: "〜に当てはまる、該当する" }
+        ],
+        "L1-S2": [
+            { en: "attractive", ja: "魅力的な" },
+            { en: "essence", ja: "本質、真髄" },
+            { en: "consult", ja: "〜を参照する" },
+            { en: "define ~ as ...", ja: "〜を...と定義する" },
+            { en: "elegant", ja: "優美な、洗練された" },
+            { en: "simplicity", ja: "質素さ、飾り気のなさ" },
+            { en: "detailed", ja: "詳細な" },
+            { en: "explanation", ja: "説明" },
+            { en: "aesthetic", ja: "美の、審美的な" },
+            { en: "a sense of ~", ja: "〜という感覚" },
+            { en: "concept", ja: "概念" },
+            { en: "complex", ja: "複雑な" },
+            { en: "veranda", ja: "ベランダ" },
+            { en: "look out at ~", ja: "外の〜を見る" },
+            { en: "impossible", ja: "不可能な" },
+            { en: "if not impossible", ja: "不可能とは言わないまでも" },
+            { en: "abstract", ja: "抽象的な、観念的な" },
+            { en: "equivalent", ja: "相当する" }
+        ],
+        "L1-S3": [
+            { en: "go beyond ~", ja: "〜(の範囲)を超える" },
+            { en: "linguist", ja: "言語学者" },
+            { en: "sample", ja: "サンプル、例" },
+            { en: "Swedish", ja: "スウェーデン語" },
+            { en: "as shown ~", ja: "〜で示されているように" },
+            { en: "slide", ja: "(プレゼンテーションの資料としての)スライド" },
+            { en: "restless", ja: "落ち着かない、そわそわした" },
+            { en: "beat", ja: "(心臓の)鼓動" },
+            { en: "Dutch", ja: "オランダ語" },
+            { en: "cozy", ja: "心地よい" },
+            { en: "amazing", ja: "驚くべき" },
+            { en: "Finnish", ja: "フィンランド語" },
+            { en: "distance", ja: "距離" },
+            { en: "reindeer", ja: "トナカイ" },
+            { en: "comfortably", ja: "不自由なく" },
+            { en: "take a break", ja: "ひと休みする、休憩する" },
+            { en: "Arabic", ja: "アラビア語" },
+            { en: "amount", ja: "量" },
+            { en: "conceptualize", ja: "〜の概念を形成する" },
+            { en: "in a ~ way", ja: "〜な方法で" }
+        ],
+        "L1-S4": [
+            { en: "conclude", ja: "〜と結論づける" },
+            { en: "stroll", ja: "ぶらぶら歩く、散歩する" },
+            { en: "breathe", ja: "息をする、呼吸する" },
+            { en: "breathe in ~", ja: "〜を吸い込む" },
+            { en: "look up", ja: "見上げる" },
+            { en: "filter", ja: "(光・音などが)漏れる" },
+            { en: "filter through ~", ja: "〜を通り抜ける、(光・音などが)漏れる" },
+            { en: "pile ~ up", ja: "〜を積み重ねる、積み上げる" },
+            { en: "non-native", ja: "非母語の、母語ではない" },
+            { en: "allow", ja: "〜するのを許す" },
+            { en: "lastly", ja: "最後に" },
+            { en: "a piece of ~", ja: "(助言 advice、情報 information 、ニュース newsなど)〜を一つ" },
+            { en: "make sure ~", ja: "〜を・かどうか確かめる" }
+        ],
+        "L2-S1": [
+            { en: "empower", ja: "〜の能力を高める" },
+            { en: "Shanti Volunteer Association", ja: "シャンティ国際ボランティア会" },
+            { en: "NGO", ja: "非政府組織" },
+            { en: "Cambodia", ja: "カンボジア" },
+            { en: "fee", ja: "料金" },
+            { en: "quit", ja: "〜をやめる" },
+            { en: "shyly", ja: "恥ずかせそうに" },
+            { en: "decent", ja: "満足できる" },
+            { en: "metal", ja: "金属" },
+            { en: "fragment", ja: "破片" },
+            { en: "dump", ja: "ゴミ捨て場" },
+            { en: "slum", ja: "スラム街" },
+            { en: "Phnom Penh", ja: "プノンペン" },
+            { en: "envy", ja: "〜を羨ましく思う" },
+            { en: "It is reported that", ja: "〜と報告されている" }
+        ],
+        "L2-S2": [
+            { en: "Afghanistan", ja: "アフガニスタン" },
+            { en: "Myanmar", ja: "ミャンマー" },
+            { en: "Laos", ja: "ラオス" },
+            { en: "Nepal", ja: "ネパール" },
+            { en: "cooperate", ja: "協力する" },
+            { en: "take ~ out to ...", ja: "〜を...に連れ出す" },
+            { en: "escape", ja: "逃れる" },
+            { en: "escape with one's life", ja: "命を取り留める" },
+            { en: "extremely", ja: "極度に、非常に" },
+            { en: "leaky", ja: "雨漏りがする" },
+            { en: "patch", ja: "〜に継ぎを当てる" },
+            { en: "patch ~ up", ja: "継当てして補修する" },
+            { en: "lack", ja: "〜を欠いている" }
+        ],
+        "L2-S3": [
+            { en: "thanks to ~", ja: "〜のおかげで" },
+            { en: "Bangkok", ja: "バンコク" },
+            { en: "illiterate", ja: "読み書きのできない" },
+            { en: "pull up", ja: "停まる" },
+            { en: "turnip", ja: "カブ" },
+            { en: "granddaughter", ja: "孫娘" },
+            { en: "take part in ~", ja: "〜に参加する" },
+            { en: "expand", ja: "〜をふくらませる" },
+            { en: "Thai", ja: "タイ(語[人])の" },
+            { en: "diplomat", ja: "外交官" }
+        ],
+        "L2-S4": [
+            { en: "staff", ja: "職員" },
+            { en: "storytelling", ja: "物語を話すこと" },
+            { en: "session", ja: "(活動などの)時間" },
+            { en: "absorb", ja: "〜を夢中にさせる" },
+            { en: "be absorbed in ~", ja: "〜に没頭している" },
+            { en: "it takes ~", ja: "〜を要する" },
+            { en: "passage", ja: "一節" },
+            { en: "paste", ja: "〜をのりで貼る" },
+            { en: "helping hand", ja: "援助の手" }
+        ]
+    };
+
+    let currentQuestions = [];
+    let currentIndex = 0;
+    let score = 0;
+    let isShowingResult = false; // 判定中かどうかのフラグ
+
+    // クイズの開始
+    function startQuiz() {
+        const selectedSection = document.getElementById('section-select').value;
+        currentQuestions = [];
+
+        if (selectedSection === 'all') {
+            // すべてのセクションを結合
+            Object.keys(wordData).forEach(key => {
+                currentQuestions = currentQuestions.concat(wordData[key]);
+            });
+        } else {
+            currentQuestions = [...wordData[selectedSection]];
+        }
+
+        // 配列をランダムにシャッフル
+        shuffleArray(currentQuestions);
+
+        currentIndex = 0;
+        score = 0;
+
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('score-screen').style.display = 'none';
+        document.getElementById('quiz-screen').style.display = 'block';
+
+        showQuestion();
+    </div>
+
+    // 配列シャッフル用アルゴリズム
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    // 問題の表示
+    function showQuestion() {
+        isShowingResult = false;
+        const current = currentQuestions[currentIndex];
+        
+        document.getElementById('progress-text').innerText = `${currentIndex + 1} / ${currentQuestions.length}`;
+        document.getElementById('question-text').innerText = current.ja;
+        
+        const inputField = document.getElementById('answer-input');
+        inputField.value = '';
+        inputField.disabled = false;
+        inputField.focus();
+
+        document.getElementById('result-text').innerText = '';
+        document.getElementById('correct-answer-text').style.display = 'none';
+        document.getElementById('action-btn').innerText = '判定する';
+    }
+
+    // ボタンが押されたとき（またはEnter時）の挙動制御
+    function handleaction() {
+        if (!isShowingResult) {
+            checkAnswer();
+        } else {
+            nextQuestion();
+        }
+    }
+
+    // スペル判定
+    function checkAnswer() {
+        const userInput = document.getElementById('answer-input').value;
+        const correctAnswer = currentQuestions[currentIndex].en;
+
+        // 判定用に記号や前後のスペースを整え、すべて小文字にして比較する関数
+        const normalize = (str) => {
+            return str.trim().toLowerCase().replace(/\s+/g, ' ');
+        };
+
+        const resultText = document.getElementById('result-text');
+        const correctAnswerText = document.getElementById('correct-answer-text');
+        const inputField = document.getElementById('answer-input');
+
+        if (normalize(userInput) === normalize(correctAnswer)) {
+            resultText.innerText = '⭕ 正解！';
+            resultText.className = 'result-message correct';
+            score++;
+        } else {
+            resultText.innerText = '❌ 不正解...';
+            resultText.className = 'result-message incorrect';
+            
+            correctAnswerText.innerText = `正解: ${correctAnswer}`;
+            correctAnswerText.style.display = 'block';
+        }
+
+        inputField.disabled = true;
+        isShowingResult = true;
+        document.getElementById('action-btn').innerText = '次へ進む';
+        document.getElementById('action-btn').focus();
+    }
+
+    // 次の問題へ
+    function nextQuestion() {
+        currentIndex++;
+        if (currentIndex < currentQuestions.length) {
+            showQuestion();
+        } else {
+            showFinalScore();
+        }
+    }
+
+    // 最終スコア表示
+    function showFinalScore() {
+        document.getElementById('quiz-screen').style.display = 'none';
+        document.getElementById('score-screen').style.display = 'block';
+        document.getElementById('final-score-text').innerText = `${currentQuestions.length}問中 ${score}問 正解！`;
+    }
+
+    // リセットしてスタート画面へ
+    function resetQuiz() {
+        document.getElementById('score-screen').style.display = 'none';
+        document.getElementById('start-screen').style.display = 'block';
+    }
+
+    // Enterキーでも操作できるようにするイベントリスナー
+    document.getElementById('answer-input').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            handleaction();
+        }
+    });
+</script>
+
+</body>
+</html>
