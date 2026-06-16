@@ -9,6 +9,7 @@
             --primary-color: #4a90e2;
             --success-color: #2ecc71;
             --error-color: #e74c3c;
+            --hint-color: #e67e22;
             --bg-color: #f5f7fa;
             --card-bg: #ffffff;
             --text-color: #333333;
@@ -100,8 +101,21 @@
         .japanese-question {
             font-size: 22px;
             font-weight: bold;
-            margin: 20px 0;
+            margin: 20px 0 10px 0;
             min-height: 33px;
+        }
+
+        .hint-badge {
+            display: inline-block;
+            font-size: 13px;
+            font-weight: bold;
+            color: var(--hint-color);
+            background-color: #fdf2e9;
+            border: 1px solid #fadbd8;
+            padding: 4px 12px;
+            border-radius: 20px;
+            margin-bottom: 15px;
+            min-height: 18px;
         }
 
         input[type="text"] {
@@ -182,7 +196,6 @@
         <div class="select-area">
             <label for="count-select">出題問数</label>
             <select id="count-select">
-                <!-- JavaScriptで動的に選択肢を制御します -->
                 <option value="5">5問</option>
                 <option value="10" id="opt-10">10問</option>
                 <option value="20" id="opt-20">20問</option>
@@ -198,6 +211,9 @@
     <div id="quiz-screen" class="quiz-area">
         <div class="progress" id="progress-text">0 / 0</div>
         <div class="japanese-question" id="question-text">日本語がここに表示されます</div>
+        
+        <!-- 複数単語ヒント表示エリア -->
+        <div class="hint-badge" id="hint-text"></div>
         
         <input type="text" id="answer-input" autocomplete="off" placeholder="英語を入力してEnter" autofocus>
         
@@ -360,7 +376,6 @@
             .replace(/\s+/g, ' ');
     }
 
-    // 選択範囲に応じて、全問数の表示更新と、それより大きい選択肢を隠す関数
     function updateQuestionCountOptions() {
         const selectedSection = document.getElementById('section-select').value;
         let totalCount = 0;
@@ -373,27 +388,22 @@
             totalCount = wordData[selectedSection].length;
         }
 
-        // 全問出題テキストの更新
         const allOption = document.getElementById('all-count-option');
         allOption.innerText = `全問出題 (全${totalCount}問)`;
 
-        // 総数より大きい数字の選択肢を隠す/見せる
         const opt10 = document.getElementById('opt-10');
         const opt20 = document.getElementById('opt-20');
         const opt30 = document.getElementById('opt-30');
         const countSelect = document.getElementById('count-select');
 
-        // 一旦すべて表示
         opt10.style.display = 'block';
         opt20.style.display = 'block';
         opt30.style.display = 'block';
 
-        // 条件に応じて非表示にする
         if (totalCount < 30) opt30.style.display = 'none';
         if (totalCount < 20) opt20.style.display = 'none';
         if (totalCount < 10) opt10.style.display = 'none';
 
-        // もし現在選ばれている値が、非表示にした値だった場合は自動的に「5問」か「all」に戻す
         if (countSelect.value !== 'all' && parseInt(countSelect.value) > totalCount) {
             countSelect.value = '5';
         }
@@ -445,6 +455,19 @@
         document.getElementById('progress-text').innerText = `${currentIndex + 1} / ${quizQuestions.length}`;
         document.getElementById('question-text').innerText = current.ja;
         
+        // 複数単語かどうかのシンプルな判定
+        const cleanedEn = normalizeText(current.en);
+        const wordCount = cleanedEn.split(' ').length;
+        const hintField = document.getElementById('hint-text');
+
+        if (wordCount > 1) {
+            hintField.innerText = `💡 複数単語（空白区切り）`;
+            hintField.style.visibility = 'visible';
+        } else {
+            hintField.innerText = '';
+            hintField.style.visibility = 'hidden'; 
+        }
+
         const inputField = document.getElementById('answer-input');
         inputField.value = '';
         inputField.disabled = false;
