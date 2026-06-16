@@ -44,7 +44,19 @@
         }
 
         .select-area {
-            margin-bottom: 20px;
+            margin-bottom: 15px;
+            text-align: left;
+            max-width: 300px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .select-area label {
+            display: block;
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #555;
         }
 
         select {
@@ -53,20 +65,22 @@
             border-radius: 6px;
             border: 1px solid #ccc;
             width: 100%;
-            max-width: 300px;
             cursor: pointer;
+            box-sizing: border-box;
         }
 
         .btn {
             background-color: var(--primary-color);
             color: white;
             border: none;
-            padding: 10px 20px;
+            padding: 12px 24px;
             font-size: 16px;
             border-radius: 6px;
             cursor: pointer;
             transition: background 0.2s;
-            margin-top: 10px;
+            margin-top: 15px;
+            width: 100%;
+            max-width: 200px;
         }
 
         .btn:hover {
@@ -126,6 +140,10 @@
             color: #555;
             margin-bottom: 15px;
             display: none;
+            background: #f9f9f9;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px dashed #ccc;
         }
 
         .score-screen {
@@ -145,9 +163,10 @@
     <!-- スタート画面 -->
     <div id="start-screen">
         <h1>英単語スペルチェック</h1>
-        <p>出題するセクションを選んでください：</p>
+        
         <div class="select-area">
-            <select id="section-select">
+            <label for="section-select">範囲の選択</label>
+            <select id="section-select" onchange="updateQuestionCountOptions()">
                 <option value="all">すべて出題</option>
                 <option value="L1-S1">Lesson 1 - Section 1</option>
                 <option value="L1-S2">Lesson 1 - Section 2</option>
@@ -159,6 +178,19 @@
                 <option value="L2-S4">Lesson 2 - Section 4</option>
             </select>
         </div>
+
+        <div class="select-area">
+            <label for="count-select">出題問数</label>
+            <select id="count-select">
+                <!-- JavaScriptで動的に選択肢を制御します -->
+                <option value="5">5問</option>
+                <option value="10" id="opt-10">10問</option>
+                <option value="20" id="opt-20">20問</option>
+                <option value="30" id="opt-30">30問</option>
+                <option value="all" id="all-count-option">全問出題</option>
+            </select>
+        </div>
+
         <button class="btn" onclick="startQuiz()">スタート</button>
     </div>
 
@@ -172,7 +204,7 @@
         <div class="result-message" id="result-text"></div>
         <div class="correct-answer" id="correct-answer-text"></div>
         
-        <button class="btn" id="action-btn" onclick="handleaction()">判定する</button>
+        <button class="btn" id="action-btn" onclick="handleAction()">判定する</button>
     </div>
 
     <!-- 結果画面 -->
@@ -184,7 +216,6 @@
 </div>
 
 <script>
-    // 単語データの定義
     const wordData = {
         "L1-S1": [
             { en: "translation", ja: "翻訳" },
@@ -263,12 +294,10 @@
         ],
         "L2-S1": [
             { en: "empower", ja: "〜の能力を高める" },
-            { en: "Shanti Volunteer Association", ja: "シャンティ国際ボランティア会" },
-            { en: "NGO", ja: "非政府組織" },
             { en: "Cambodia", ja: "カンボジア" },
             { en: "fee", ja: "料金" },
             { en: "quit", ja: "〜をやめる" },
-            { en: "shyly", ja: "恥ずかせそうに" },
+            { en: "shyly", ja: "恥ずかしそうに" },
             { en: "decent", ja: "満足できる" },
             { en: "metal", ja: "金属" },
             { en: "fragment", ja: "破片" },
@@ -318,27 +347,79 @@
         ]
     };
 
-    let currentQuestions = [];
+    let quizQuestions = [];
     let currentIndex = 0;
     let score = 0;
-    let isShowingResult = false; // 判定中かどうかのフラグ
+    let isShowingResult = false;
 
-    // クイズの開始
-    function startQuiz() {
+    function normalizeText(str) {
+        return str
+            .toLowerCase()
+            .replace(/[~.(),\-]/g, ' ')
+            .trim()
+            .replace(/\s+/g, ' ');
+    }
+
+    // 選択範囲に応じて、全問数の表示更新と、それより大きい選択肢を隠す関数
+    function updateQuestionCountOptions() {
         const selectedSection = document.getElementById('section-select').value;
-        currentQuestions = [];
+        let totalCount = 0;
 
         if (selectedSection === 'all') {
-            // すべてのセクションを結合
             Object.keys(wordData).forEach(key => {
-                currentQuestions = currentQuestions.concat(wordData[key]);
+                totalCount += wordData[key].length;
             });
         } else {
-            currentQuestions = [...wordData[selectedSection]];
+            totalCount = wordData[selectedSection].length;
         }
 
-        // 配列をランダムにシャッフル
-        shuffleArray(currentQuestions);
+        // 全問出題テキストの更新
+        const allOption = document.getElementById('all-count-option');
+        allOption.innerText = `全問出題 (全${totalCount}問)`;
+
+        // 総数より大きい数字の選択肢を隠す/見せる
+        const opt10 = document.getElementById('opt-10');
+        const opt20 = document.getElementById('opt-20');
+        const opt30 = document.getElementById('opt-30');
+        const countSelect = document.getElementById('count-select');
+
+        // 一旦すべて表示
+        opt10.style.display = 'block';
+        opt20.style.display = 'block';
+        opt30.style.display = 'block';
+
+        // 条件に応じて非表示にする
+        if (totalCount < 30) opt30.style.display = 'none';
+        if (totalCount < 20) opt20.style.display = 'none';
+        if (totalCount < 10) opt10.style.display = 'none';
+
+        // もし現在選ばれている値が、非表示にした値だった場合は自動的に「5問」か「all」に戻す
+        if (countSelect.value !== 'all' && parseInt(countSelect.value) > totalCount) {
+            countSelect.value = '5';
+        }
+    }
+
+    function startQuiz() {
+        const selectedSection = document.getElementById('section-select').value;
+        const selectedCount = document.getElementById('count-select').value;
+        
+        let pool = [];
+
+        if (selectedSection === 'all') {
+            Object.keys(wordData).forEach(key => {
+                pool = pool.concat(wordData[key]);
+            });
+        } else {
+            pool = [...wordData[selectedSection]];
+        }
+
+        shuffleArray(pool);
+
+        if (selectedCount === 'all' || pool.length < parseInt(selectedCount)) {
+            quizQuestions = pool;
+        } else {
+            quizQuestions = pool.slice(0, parseInt(selectedCount));
+        }
 
         currentIndex = 0;
         score = 0;
@@ -348,9 +429,8 @@
         document.getElementById('quiz-screen').style.display = 'block';
 
         showQuestion();
-    </div>
+    }
 
-    // 配列シャッフル用アルゴリズム
     function shuffleArray(array) {
         for (let i = array.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
@@ -358,26 +438,25 @@
         }
     }
 
-    // 問題の表示
     function showQuestion() {
         isShowingResult = false;
-        const current = currentQuestions[currentIndex];
+        const current = quizQuestions[currentIndex];
         
-        document.getElementById('progress-text').innerText = `${currentIndex + 1} / ${currentQuestions.length}`;
+        document.getElementById('progress-text').innerText = `${currentIndex + 1} / ${quizQuestions.length}`;
         document.getElementById('question-text').innerText = current.ja;
         
         const inputField = document.getElementById('answer-input');
         inputField.value = '';
         inputField.disabled = false;
-        inputField.focus();
-
+        
         document.getElementById('result-text').innerText = '';
         document.getElementById('correct-answer-text').style.display = 'none';
         document.getElementById('action-btn').innerText = '判定する';
+        
+        setTimeout(() => inputField.focus(), 50);
     }
 
-    // ボタンが押されたとき（またはEnter時）の挙動制御
-    function handleaction() {
+    function handleAction() {
         if (!isShowingResult) {
             checkAnswer();
         } else {
@@ -385,21 +464,15 @@
         }
     }
 
-    // スペル判定
     function checkAnswer() {
         const userInput = document.getElementById('answer-input').value;
-        const correctAnswer = currentQuestions[currentIndex].en;
-
-        // 判定用に記号や前後のスペースを整え、すべて小文字にして比較する関数
-        const normalize = (str) => {
-            return str.trim().toLowerCase().replace(/\s+/g, ' ');
-        };
+        const correctAnswer = quizQuestions[currentIndex].en;
 
         const resultText = document.getElementById('result-text');
         const correctAnswerText = document.getElementById('correct-answer-text');
         const inputField = document.getElementById('answer-input');
 
-        if (normalize(userInput) === normalize(correctAnswer)) {
+        if (normalizeText(userInput) === normalizeText(correctAnswer)) {
             resultText.innerText = '⭕ 正解！';
             resultText.className = 'result-message correct';
             score++;
@@ -407,43 +480,46 @@
             resultText.innerText = '❌ 不正解...';
             resultText.className = 'result-message incorrect';
             
-            correctAnswerText.innerText = `正解: ${correctAnswer}`;
+            correctAnswerText.innerText = `正解: ${normalizeText(correctAnswer)}`;
             correctAnswerText.style.display = 'block';
         }
 
         inputField.disabled = true;
         isShowingResult = true;
-        document.getElementById('action-btn').innerText = '次へ進む';
-        document.getElementById('action-btn').focus();
+        
+        const actionBtn = document.getElementById('action-btn');
+        actionBtn.innerText = '次へ進む';
+        actionBtn.focus();
     }
 
-    // 次の問題へ
     function nextQuestion() {
         currentIndex++;
-        if (currentIndex < currentQuestions.length) {
+        if (currentIndex < quizQuestions.length) {
             showQuestion();
         } else {
             showFinalScore();
         }
     }
 
-    // 最終スコア表示
     function showFinalScore() {
         document.getElementById('quiz-screen').style.display = 'none';
         document.getElementById('score-screen').style.display = 'block';
-        document.getElementById('final-score-text').innerText = `${currentQuestions.length}問中 ${score}問 正解！`;
+        document.getElementById('final-score-text').innerText = `${quizQuestions.length}問中 ${score}問 正解！`;
     }
 
-    // リセットしてスタート画面へ
     function resetQuiz() {
         document.getElementById('score-screen').style.display = 'none';
         document.getElementById('start-screen').style.display = 'block';
+        updateQuestionCountOptions();
     }
 
-    // Enterキーでも操作できるようにするイベントリスナー
+    window.onload = function() {
+        updateQuestionCountOptions();
+    };
+
     document.getElementById('answer-input').addEventListener('keypress', function(e) {
         if (e.key === 'Enter') {
-            handleaction();
+            handleAction();
         }
     });
 </script>
